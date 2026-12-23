@@ -13,29 +13,42 @@ const server = new x402ResourceServer(facilitator).register(NETWORK, new ExactEv
 
 const app = new Hono();
 
-app.get("/", async (c) => {
-  const r = await fetch(FEED.replace("feed.json", "preview.html"));
-  if (!r.ok) return c.text("Preview unavailable", 502);
-  return new Response(r.body, { headers: { "content-type": "text/html; charset=utf-8" } });
+const BASE = FEED.replace("feed.json", "");
+
+async function file(c, path, type = "application/json") {
+  const r = await fetch(BASE + path);
+  // errors (400 and up) are not charged
+  if (!r.ok) return c.json({ error: "Not found" }, r.status === 404 ? 404 : 502);
+  return new Response(r.body, { headers: { "content-type": type } });
+}
+
+app.get("/", (c) => file(c, "preview.html", "text/html; charset=utf-8"));
+
+const paid = (price, description) => ({
+  accepts: { scheme: "exact", price, network: NETWORK, payTo: PAY_TO },
+  description,
+  mimeType: "application/json",
 });
 
 // Set up payment on the first request: Cloudflare blocks network calls at startup
 let gate;
 app.use((c, next) => {
   gate ??= paymentMiddleware({
-    "GET /changes": {
-      accepts: { scheme: "exact", price: "$0.01", network: NETWORK, payTo: PAY_TO },
-      description: "Recent FDA drug shortage and recall changes",
-      mimeType: "application/json",
-    },
+    "GET /changes": paid("$0.02", "Full FDA shortage and recall feed"),
+    "GET /updates": paid("$0.01", "Recent changes only"),
+    "GET /drug/*": paid("$0.005", "Shortages and recalls for one drug"),
   }, server);
   return gate(c, next);
 });
 
-app.get("/", async (c) => {
-  const r = await fetch(FEED.replace("feed.json", "preview.html"));
-  if (!r.ok) return c.text("Preview unavailable", 502);
-  return new Response(r.body, { headers: { "content-type": "text/html; charset=utf-8" } });
+app.get("/changes", (c) => file(c, "feed.json"));
+
+app.get("/updates", (c) => file(c, "updates.json"));
+
+app.get("/drug/:name", (c) => {
+  const slug = c.req.param("name").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 100);
+  return file(c, `drugs/${slug}.json`);
 });
 
 export default app;
