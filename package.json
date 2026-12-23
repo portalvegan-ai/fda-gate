@@ -1,0 +1,13 @@
+{
+  "name": "fda-gate",
+  "private": true,
+  "type": "module",
+  "scripts": { "deploy": "wrangler deploy" },
+  "dependencies": {
+    "@x402/core": "2.28.0",
+    "@x402/evm": "2.28.0",
+    "@x402/hono": "2.28.0",
+    "hono": "4.9.12"
+  },
+  "devDependencies": { "wrangler": "4.45.0" }
+}
