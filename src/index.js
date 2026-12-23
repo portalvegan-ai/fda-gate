@@ -13,7 +13,11 @@ const server = new x402ResourceServer(facilitator).register(NETWORK, new ExactEv
 
 const app = new Hono();
 
-app.get("/", (c) => c.text("FDA shortage and recall changes. Paid data at /changes (test mode)."));
+app.get("/", async (c) => {
+  const r = await fetch(FEED.replace("feed.json", "preview.html"));
+  if (!r.ok) return c.text("Preview unavailable", 502);
+  return new Response(r.body, { headers: { "content-type": "text/html; charset=utf-8" } });
+});
 
 // Set up payment on the first request: Cloudflare blocks network calls at startup
 let gate;
