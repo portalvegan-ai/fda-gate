@@ -4,7 +4,7 @@ import { HTTPFacilitatorClient } from "@x402/core/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 
 // CHANGE THIS to your own wallet's public address (starts with 0x)
-const PAY_TO = "0xYOUR_WALLET_ADDRESS";
+const PAY_TO = "0x674fDC287d2ea1a29ea248cf5e38e4550f38ee05";
 const FEED = "https://raw.githubusercontent.com/portalvegan-ai/fda-changes/main/feed.json";
 const NETWORK = "eip155:84532"; // Base Sepolia: TEST money only
 
