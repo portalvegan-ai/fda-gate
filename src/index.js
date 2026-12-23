@@ -28,10 +28,10 @@ app.use((c, next) => {
   return gate(c, next);
 });
 
-app.get("/changes", async (c) => {
-  const r = await fetch(FEED);
-  if (!r.ok) return c.json({ error: "Feed unavailable" }, 502);
-  return new Response(r.body, { headers: { "content-type": "application/json" } });
+app.get("/", async (c) => {
+  const r = await fetch(FEED.replace("feed.json", "preview.html"));
+  if (!r.ok) return c.text("Preview unavailable", 502);
+  return new Response(r.body, { headers: { "content-type": "text/html; charset=utf-8" } });
 });
 
 export default app;
