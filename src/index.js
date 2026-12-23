@@ -31,7 +31,7 @@ app.use((c, next) => {
 app.get("/changes", async (c) => {
   const r = await fetch(FEED);
   if (!r.ok) return c.json({ error: "Feed unavailable" }, 502);
-  return c.json(await r.json());
+  return new Response(r.body, { headers: { "content-type": "application/json" } });
 });
 
 export default app;
