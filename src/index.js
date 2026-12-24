@@ -68,7 +68,7 @@ app.get("/", (c) => c.text(
 
 // TEMPORARY diagnostic: asks Coinbase what it supports and shows any error
 app.get("/debug", async (c) => {
-  const keys = { hasKeyId: Boolean(c.env.CDP_API_KEY_ID), hasSecret: Boolean(c.env.CDP_API_KEY_SECRET) };
+  const keys = { names: Object.keys(c.env), hasKeyId: Boolean(c.env.CDP_API_KEY_ID), hasSecret: Boolean(c.env.CDP_API_KEY_SECRET) };
   try {
     const client = new HTTPFacilitatorClient(
       createFacilitatorConfig(c.env.CDP_API_KEY_ID, c.env.CDP_API_KEY_SECRET));
