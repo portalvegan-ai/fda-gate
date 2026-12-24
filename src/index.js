@@ -96,4 +96,12 @@ app.get("/fix-text", (c) => {
 
 app.get("/recall-check", recallCheck);
 
+// TEMPORARY: show why it fails. Remove after fixing.
+app.onError((err, c) => c.json({
+  error: String(err.message).slice(0, 300),
+  cause: String(err.cause?.message || "none").slice(0, 300),
+  hasKeyId: Boolean(c.env.CDP_API_KEY_ID),
+  hasSecret: Boolean(c.env.CDP_API_KEY_SECRET),
+}, 500));
+
 export default app;
