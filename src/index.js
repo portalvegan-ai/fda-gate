@@ -66,6 +66,20 @@ app.get("/", (c) => c.text(
   "/recall-check?q=...&type=food|drug  $0.01\n" +
   "Recall data: openFDA. No match does not mean safe. Not medical advice."));
 
+// TEMPORARY diagnostic: asks Coinbase what it supports and shows any error
+app.get("/debug", async (c) => {
+  const keys = { hasKeyId: Boolean(c.env.CDP_API_KEY_ID), hasSecret: Boolean(c.env.CDP_API_KEY_SECRET) };
+  try {
+    const client = new HTTPFacilitatorClient(
+      createFacilitatorConfig(c.env.CDP_API_KEY_ID, c.env.CDP_API_KEY_SECRET));
+    const result = await client.getSupported();
+    return c.json({ ...keys, ok: true, baseSupported: result.kinds.some((k) => k.network === NETWORK) });
+  } catch (err) {
+    return c.json({ ...keys, ok: false, error: String(err.message).slice(0, 300),
+      cause: String(err.cause?.message || "none").slice(0, 300) });
+  }
+});
+
 // Set up on the first request. The two keys are Cloudflare secrets, never written here.
 let gate;
 app.use((c, next) => {
@@ -95,13 +109,5 @@ app.get("/fix-text", (c) => {
 });
 
 app.get("/recall-check", recallCheck);
-
-// TEMPORARY: show why it fails. Remove after fixing.
-app.onError((err, c) => c.json({
-  error: String(err.message).slice(0, 300),
-  cause: String(err.cause?.message || "none").slice(0, 300),
-  hasKeyId: Boolean(c.env.CDP_API_KEY_ID),
-  hasSecret: Boolean(c.env.CDP_API_KEY_SECRET),
-}, 500));
 
 export default app;
