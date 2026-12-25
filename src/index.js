@@ -96,4 +96,42 @@ app.get("/fix-text", (c) => {
 
 app.get("/recall-check", recallCheck);
 
+// Free description file that directories and agents read
+const operation = (summary, amount, parameters) => ({
+  get: {
+    summary, description: summary, parameters,
+    "x-payment-info": {
+      price: { mode: "fixed", currency: "USD", amount },
+      protocols: [{ x402: {} }],
+    },
+    responses: {
+      200: { description: "OK", content: { "application/json": { schema: { type: "object" } } } },
+      402: { description: "Payment Required" },
+    },
+  },
+});
+const query = (name, required, schema, example, description) =>
+  ({ name, in: "query", required, schema, example, description });
+
+app.get("/openapi.json", (c) => c.json({
+  openapi: "3.1.0",
+  info: {
+    title: "Recall check and text direction tools",
+    version: "1.0.0",
+    description: "Ongoing FDA recall text search and Hebrew/Arabic text direction fixes.",
+    "x-guidance": "Use /recall-check to search ongoing FDA recalls (no match does not mean safe). Use /fix-text for mixed-direction text.",
+  },
+  paths: {
+    "/recall-check": operation("Search ongoing FDA food or drug recalls", "0.010000", [
+      query("q", true, { type: "string", minLength: 3, maxLength: 80 }, "peanut", "Product name"),
+      query("type", false, { type: "string", enum: ["food", "drug"] }, "food", "Default food"),
+    ]),
+    "/fix-text": operation("Fix mixed Hebrew/Arabic and English text direction", "0.005000", [
+      query("text", true, { type: "string", maxLength: 2000 }, "שלום iPhone 15", "Text to fix"),
+      query("mode", false, { type: "string", enum: ["isolate", "visual"] }, "isolate",
+        "isolate adds direction marks; visual repairs backwards text"),
+    ]),
+  },
+}));
+
 export default app;
