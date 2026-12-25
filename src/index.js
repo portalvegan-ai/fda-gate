@@ -3,6 +3,7 @@ import { paymentMiddleware, x402ResourceServer } from "@x402/hono";
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { createFacilitatorConfig } from "@coinbase/x402";
+import { bazaarResourceServerExtension, declareDiscoveryExtension } from "@x402/extensions/bazaar";
 
 // Your seller wallet's PUBLIC address. Real money goes here: check every character.
 const PAY_TO = "0x674fDC287d2ea1a29ea248cf5e38e4550f38ee05";
@@ -66,22 +67,55 @@ app.get("/", (c) => c.text(
   "/recall-check?q=...&type=food|drug  $0.01\n" +
   "Recall data: openFDA. No match does not mean safe. Not medical advice."));
 
-// Set up on the first request. The two keys are Cloudflare secrets, never written here.
+// Catalog descriptions: what each tool takes and returns
+const describe = (input, properties, required, example) => declareDiscoveryExtension({
+  input, inputSchema: { properties, required }, output: { example },
+});
+
+const paid = (price, description, extensions) => ({
+  accepts: { scheme: "exact", price, network: NETWORK, payTo: PAY_TO },
+  description, mimeType: "application/json", extensions,
+});
+
+const ROUTES = {
+  "GET /fix-text": paid("$0.005", "Fix the display direction of Hebrew or Arabic text mixed with English",
+    describe({ text: "שלום iPhone 15", mode: "isolate" },
+      { text: { type: "string", description: "Text to fix, up to 2000 characters" },
+        mode: { type: "string", enum: ["isolate", "visual"], description: "visual repairs backwards text" } },
+      ["text"], { mode: "visual", fixed: "שלום עולם" })),
+  "GET /recall-check": paid("$0.01", "Search ongoing FDA food or drug recalls by product name",
+    describe({ q: "peanut", type: "food" },
+      { q: { type: "string", description: "Product name, 3 to 80 characters" },
+        type: { type: "string", enum: ["food", "drug"] } },
+      ["q"], { query: "peanut", match_found: true, total_matches: 1, matches: [] })),
+};
+
+// Connect to Coinbase on the first paid request. Keep the gate only once it works,
+// and never share a half-finished connection between requests.
 let gate;
-app.use((c, next) => {
-  if (!gate) {
-    const facilitator = new HTTPFacilitatorClient(
-      createFacilitatorConfig(c.env.CDP_API_KEY_ID, c.env.CDP_API_KEY_SECRET));
-    const server = new x402ResourceServer(facilitator).register(NETWORK, new ExactEvmScheme());
-    const paid = (price, description) => ({
-      accepts: { scheme: "exact", price, network: NETWORK, payTo: PAY_TO },
-      description,
-      mimeType: "application/json",
-    });
-    gate = paymentMiddleware({
-      "GET /fix-text": paid("$0.005", "Fix mixed Hebrew/Arabic and English text direction"),
-      "GET /recall-check": paid("$0.01", "Check for ongoing FDA food or drug recalls"),
-    }, server);
+async function connect(env) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const server = new x402ResourceServer(new HTTPFacilitatorClient(
+        createFacilitatorConfig(env.CDP_API_KEY_ID, env.CDP_API_KEY_SECRET)))
+        .register(NETWORK, new ExactEvmScheme())
+        .registerExtension(bazaarResourceServerExtension);
+      await server.initialize();
+      return paymentMiddleware(ROUTES, server, undefined, undefined, false);
+    } catch (err) {
+      console.log("Coinbase setup failed, attempt", attempt, String(err.message));
+      if (attempt === 3) throw err;
+      await new Promise((done) => setTimeout(done, 500 * attempt));
+    }
+  }
+}
+
+app.use(async (c, next) => {
+  if (!["/fix-text", "/recall-check"].includes(c.req.path)) return next();
+  try {
+    gate ??= await connect(c.env);
+  } catch {
+    return c.json({ error: "Payment service unavailable, try again" }, 503);
   }
   return gate(c, next);
 });
