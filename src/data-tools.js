@@ -38,8 +38,12 @@ export const DATA_TOOL_ROUTES = {
 export const dataToolsApp = new Hono();
 
 async function readBody(c) {
+  const declaredLength = Number(c.req.header("content-length") || 0);
+  if (declaredLength > 120_000) return { error: "Request body exceeds the 120000-byte limit" };
   try {
-    const body = await c.req.json();
+    const raw = await c.req.text();
+    if (raw.length > 120_000) return { error: "Request body exceeds the 120000-character limit" };
+    const body = JSON.parse(raw);
     if (!body || typeof body !== "object" || Array.isArray(body)) return { error: "Request body must be a JSON object" };
     return { body };
   } catch {
