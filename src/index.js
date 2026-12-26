@@ -66,6 +66,8 @@ app.get("/", (c) => c.text(
   "Paid tools (real USDC on Base):\n" +
   "/fix-text?text=...&mode=isolate|visual  $0.005\n" +
   "/recall-check?q=...&type=food|drug  $0.01\n" +
+  "POST /json-check, /json-repair, /json-validate  $0.001-$0.005\n" +
+  "POST /csv-clean  $0.01\n" +
   "Recall data: openFDA. No match does not mean safe. Not medical advice."));
 
 // Catalog descriptions: what each tool takes and returns
