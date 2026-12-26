@@ -154,10 +154,10 @@ const query = (name, required, schema, example, description) =>
 app.get("/openapi.json", (c) => c.json({
   openapi: "3.1.0",
   info: {
-    title: "Recall check and text direction tools",
-    version: "1.0.0",
-    description: "Ongoing FDA recall text search and Hebrew/Arabic text direction fixes.",
-    "x-guidance": "Use /recall-check to search ongoing FDA recalls (no match does not mean safe). Use /fix-text for mixed-direction text.",
+    title: "Agent Microtools",
+    version: "1.1.0",
+    description: "Pay-per-call APIs for FDA recall search, RTL text fixes, JSON utilities, and CSV cleanup.",
+    "x-guidance": "Use /recall-check for ongoing FDA recalls; /fix-text for RTL text; /json-check, /json-repair, and /json-validate for JSON; /csv-clean for CSV cleanup.",
   },
   paths: {
     "/recall-check": operation("Search ongoing FDA food or drug recalls", "0.010000", [
@@ -169,6 +169,42 @@ app.get("/openapi.json", (c) => c.json({
       query("mode", false, { type: "string", enum: ["isolate", "visual"] }, "isolate",
         "isolate adds direction marks; visual repairs backwards text"),
     ]),
+    "/json-check": {
+      post: {
+        summary: "Check JSON syntax",
+        description: "Check whether the supplied JSON string parses successfully.",
+        requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["json"], properties: { json: { type: "string", maxLength: 100000 } } }, example: { json: "{\\"ok\\":true}" } } } },
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.001000" }, protocols: [{ x402: {} }] },
+        responses: { 200: { description: "Validity result", content: { "application/json": { schema: { type: "object" } } } }, 402: { description: "Payment Required" } },
+      },
+    },
+    "/json-repair": {
+      post: {
+        summary: "Repair safe JSON formatting errors",
+        description: "Removes Markdown code fences and trailing commas. Does not guess missing keys, values, or quotes.",
+        requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["json"], properties: { json: { type: "string", maxLength: 100000 } } }, example: { json: "{\\"items\\":[1,2,]}" } } } },
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.005000" }, protocols: [{ x402: {} }] },
+        responses: { 200: { description: "Repaired JSON", content: { "application/json": { schema: { type: "object" } } }, 422: { description: "Unsupported syntax error" }, 402: { description: "Payment Required" } },
+      },
+    },
+    "/json-validate": {
+      post: {
+        summary: "Validate JSON against a JSON Schema subset",
+        description: "Supports type, required, properties, additionalProperties, enum, string length, numeric bounds, and array item constraints.",
+        requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["json", "schema"], properties: { json: { type: "string", maxLength: 100000 }, schema: { type: "object" } } }, example: { json: "{\\"name\\":\\"Ada\\"}", schema: { type: "object", required: ["name"], properties: { name: { type: "string" } } } } } } },
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.002000" }, protocols: [{ x402: {} }] },
+        responses: { 200: { description: "Validation result", content: { "application/json": { schema: { type: "object" } } }, 402: { description: "Payment Required" } },
+      },
+    },
+    "/csv-clean": {
+      post: {
+        summary: "Clean CSV data",
+        description: "Trims cell whitespace, optionally normalizes headers and removes duplicate rows. Requires consistent column counts.",
+        requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["csv"], properties: { csv: { type: "string", maxLength: 100000 }, removeDuplicates: { type: "boolean", default: true }, normalizeHeaders: { type: "boolean", default: true } } }, example: { csv: "Name, Email\\n Ada , ada@example.com\\nAda,ada@example.com" } } } },
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.010000" }, protocols: [{ x402: {} }] },
+        responses: { 200: { description: "Cleaned CSV and change counts", content: { "application/json": { schema: { type: "object" } } }, 402: { description: "Payment Required" } },
+      },
+    },
   },
 }));
 
