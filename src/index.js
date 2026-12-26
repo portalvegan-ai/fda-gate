@@ -4,6 +4,7 @@ import { HTTPFacilitatorClient } from "@x402/core/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { createFacilitatorConfig } from "@coinbase/x402";
 import { bazaarResourceServerExtension, declareDiscoveryExtension } from "@x402/extensions/bazaar";
+import { DATA_TOOL_ROUTES, dataToolsApp } from "./data-tools.js";
 
 // Your seller wallet's PUBLIC address. Real money goes here: check every character.
 const PAY_TO = "0x674fDC287d2ea1a29ea248cf5e38e4550f38ee05";
@@ -78,6 +79,7 @@ const paid = (price, description, extensions) => ({
 });
 
 const ROUTES = {
+  ...DATA_TOOL_ROUTES,
   "GET /fix-text": paid("$0.005", "Fix the display direction of Hebrew or Arabic text mixed with English",
     describe({ text: "שלום iPhone 15", mode: "isolate" },
       { text: { type: "string", description: "Text to fix, up to 2000 characters" },
@@ -111,7 +113,7 @@ async function connect(env) {
 }
 
 app.use(async (c, next) => {
-  if (!["/fix-text", "/recall-check"].includes(c.req.path)) return next();
+  if (!["/fix-text", "/recall-check", "/json-check", "/json-repair", "/json-validate", "/csv-clean"].includes(c.req.path)) return next();
   try {
     gate ??= await connect(c.env);
   } catch {
@@ -119,6 +121,8 @@ app.use(async (c, next) => {
   }
   return gate(c, next);
 });
+
+app.route("/", dataToolsApp);
 
 app.get("/fix-text", (c) => {
   const text = c.req.query("text") || "";
